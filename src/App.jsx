@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { auth } from "./firebase";
+
+import Register from "./components/Register";
+import Login from "./components/Login";
+import LogoutButton from "./components/LogoutButton";
 
 function App() {
+  const [page, setPage] = useState("register");
+
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
   const [students, setStudents] = useState([]);
@@ -12,17 +19,43 @@ function App() {
   const API = import.meta.env.VITE_API_URL;
   console.log("API =", API);
 
+  // ---------------- AUTH HEADERS ----------------
+  const getAuthHeaders = async () => {
+    const user = auth.currentUser;
+
+    if (!user) {
+      alert("Please login first");
+      return null;
+    }
+
+    const token = await user.getIdToken();
+
+    return {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    };
+  };
+
   // ---------------- HOME ----------------
   useEffect(() => {
-    axios.get(`${API}/`)
-      .then((res) => setMessage(res.data.message))
-      .catch((err) => console.log(err));
-  }, [API]);
+    if (page === "crud") {
+      axios
+        .get(`${API}/`)
+        .then((res) => setMessage(res.data.message))
+        .catch((err) => console.log(err));
+    }
+  }, [API, page]);
 
   // ---------------- LOAD STUDENTS ----------------
   const loadStudents = async () => {
     try {
-      const res = await axios.get(`${API}/read`);
+      const config = await getAuthHeaders();
+
+      if (!config) return;
+
+      const res = await axios.get(`${API}/read`, config);
+
       setStudents(res.data);
     } catch (err) {
       console.log(err);
@@ -30,24 +63,38 @@ function App() {
   };
 
   useEffect(() => {
-    loadStudents();
-  }, []);
+    if (page === "crud") {
+      loadStudents();
+    }
+  }, [page]);
 
   // ---------------- CREATE / UPDATE ----------------
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     try {
+      const config = await getAuthHeaders();
+
+      if (!config) return;
+
       if (editId) {
-        await axios.put(`${API}/update/${editId}`, {
-          name,
-          age: Number(age),
-        });
+        await axios.put(
+          `${API}/update/${editId}`,
+          {
+            name,
+            age: Number(age),
+          },
+          config
+        );
       } else {
-        await axios.post(`${API}/create`, {
-          name,
-          age: Number(age),
-        });
+        await axios.post(
+          `${API}/create`,
+          {
+            name,
+            age: Number(age),
+          },
+          config
+        );
       }
 
       setName("");
@@ -63,7 +110,12 @@ function App() {
   // ---------------- DELETE ----------------
   const deleteStudent = async (id) => {
     try {
-      await axios.delete(`${API}/delete/${id}`);
+      const config = await getAuthHeaders();
+
+      if (!config) return;
+
+      await axios.delete(`${API}/delete/${id}`, config);
+
       loadStudents();
     } catch (err) {
       console.log(err);
@@ -78,15 +130,24 @@ function App() {
     setOpen(true);
   };
 
+  // ---------------- PAGE FLOW ----------------
+  if (page === "register") {
+    return <Register goToLogin={() => setPage("login")} />;
+  }
+
+  if (page === "login") {
+    return <Login onLoginSuccess={() => setPage("crud")} />;
+  }
+
+  // ---------------- CRUD PAGE ----------------
   return (
     <div style={{ padding: "30px" }}>
       <h1>CRUD App (React + FastAPI + Firebase)</h1>
 
-      <h3 style={{ color: "green" }}>
-        Backend: {message}
-      </h3>
+      <LogoutButton onLogout={() => setPage("login")} />
 
-      {/* ADD BUTTON */}
+      <h3 style={{ color: "green" }}>Backend: {message}</h3>
+
       <button
         onClick={() => {
           setEditId(null);
@@ -98,22 +159,25 @@ function App() {
         + Add Student
       </button>
 
-      {/* FORM POPUP */}
       {open && (
-        <div style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: "rgba(0,0,0,0.5)"
-        }}>
-          <div style={{
-            background: "white",
-            padding: "20px",
-            width: "300px",
-            margin: "100px auto"
-          }}>
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: "rgba(0,0,0,0.5)",
+          }}
+        >
+          <div
+            style={{
+              background: "white",
+              padding: "20px",
+              width: "300px",
+              margin: "100px auto",
+            }}
+          >
             <h2>{editId ? "Update Student" : "Add Student"}</h2>
 
             <form onSubmit={handleSubmit}>
@@ -122,32 +186,31 @@ function App() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
-              <br /><br />
+
+              <br />
+              <br />
 
               <input
                 placeholder="Enter age"
                 value={age}
                 onChange={(e) => setAge(e.target.value)}
               />
-              <br /><br />
 
-              <button type="submit">
-                {editId ? "Update" : "Create"}
-              </button>
+              <br />
+              <br />
+
+              <button type="submit">{editId ? "Update" : "Create"}</button>
             </form>
 
             <br />
 
-            <button onClick={() => setOpen(false)}>
-              Close
-            </button>
+            <button onClick={() => setOpen(false)}>Close</button>
           </div>
         </div>
       )}
 
       <hr />
 
-      {/* TABLE */}
       <table border="1" cellPadding="10">
         <thead>
           <tr>
