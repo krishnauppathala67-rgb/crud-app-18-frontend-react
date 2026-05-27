@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { auth } from "./firebase";
 
-import Register from "./components/Register";
 import Login from "./components/Login";
 import LogoutButton from "./components/LogoutButton";
 
 function App() {
-  const [page, setPage] = useState("register");
+  const [page, setPage] = useState("login");
+
+  const [showMailPopup, setShowMailPopup] = useState(false);
+  const [accessEmail, setAccessEmail] = useState("");
 
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
@@ -19,7 +21,6 @@ function App() {
   const API = import.meta.env.VITE_API_URL;
   console.log("API =", API);
 
-  // ---------------- AUTH HEADERS ----------------
   const getAuthHeaders = async () => {
     const user = auth.currentUser;
 
@@ -37,7 +38,6 @@ function App() {
     };
   };
 
-  // ---------------- HOME ----------------
   useEffect(() => {
     if (page === "crud") {
       axios
@@ -47,7 +47,6 @@ function App() {
     }
   }, [API, page]);
 
-  // ---------------- LOAD STUDENTS ----------------
   const loadStudents = async () => {
     try {
       const config = await getAuthHeaders();
@@ -68,7 +67,6 @@ function App() {
     }
   }, [page]);
 
-  // ---------------- CREATE / UPDATE ----------------
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -107,7 +105,6 @@ function App() {
     }
   };
 
-  // ---------------- DELETE ----------------
   const deleteStudent = async (id) => {
     try {
       const config = await getAuthHeaders();
@@ -122,7 +119,6 @@ function App() {
     }
   };
 
-  // ---------------- EDIT ----------------
   const startEdit = (stu) => {
     setName(stu.name);
     setAge(stu.age);
@@ -130,23 +126,90 @@ function App() {
     setOpen(true);
   };
 
-  // ---------------- PAGE FLOW ----------------
-  if (page === "register") {
-    return <Register goToLogin={() => setPage("login")} />;
-  }
-
   if (page === "login") {
-    return <Login onLoginSuccess={() => setPage("crud")} />;
+    return (
+      <Login
+        onLoginSuccess={() => {
+          setShowMailPopup(true);
+          setPage("mailSetup");
+        }}
+      />
+    );
   }
 
-  // ---------------- CRUD PAGE ----------------
+  if (showMailPopup) {
+    return (
+      <div
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: "rgba(0,0,0,0.5)",
+        }}
+      >
+        <div
+          style={{
+            background: "white",
+            width: "350px",
+            margin: "120px auto",
+            padding: "20px",
+            textAlign: "center",
+            borderRadius: "10px",
+          }}
+        >
+          <h2>Setup Access Mail</h2>
+
+          <input
+            type="email"
+            placeholder="Enter access email"
+            value={accessEmail}
+            onChange={(e) => setAccessEmail(e.target.value)}
+            style={{
+              width: "90%",
+              padding: "10px",
+            }}
+          />
+
+          <br />
+          <br />
+
+          <button
+            onClick={() => {
+              if (!accessEmail) {
+                alert("Please enter email");
+                return;
+              }
+
+              setShowMailPopup(false);
+              setPage("crud");
+            }}
+          >
+            Continue
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={{ padding: "30px" }}>
       <h1>CRUD App (React + FastAPI + Firebase)</h1>
 
-      <LogoutButton onLogout={() => setPage("login")} />
+      <LogoutButton
+        onLogout={() => {
+          setAccessEmail("");
+          setShowMailPopup(false);
+          setPage("login");
+        }}
+      />
 
       <h3 style={{ color: "green" }}>Backend: {message}</h3>
+
+      <p>
+        Access Mail: <b>{accessEmail}</b>
+      </p>
 
       <button
         onClick={() => {
